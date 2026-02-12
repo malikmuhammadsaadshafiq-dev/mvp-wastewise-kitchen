@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
   const { prompt, systemPrompt } = await req.json();
-  
+
   try {
     const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
       method: "POST",
@@ -20,14 +20,20 @@ export async function POST(req: NextRequest) {
         temperature: 0.7,
       }),
     });
-    
+
+    if (\!response.ok) {
+      const errorText = await response.text();
+      return NextResponse.json({ result: "AI service error: " + response.status }, { status: 502 });
+    }
+
     const data = await response.json();
-    return NextResponse.json({ 
-      result: data.choices?.[0]?.message?.content || "No response" 
-    });
+    const message = data.choices?.[0]?.message;
+    const result = message?.content || message?.reasoning_content || "No response";
+    return NextResponse.json({ result });
   } catch (error) {
-    return NextResponse.json({ 
-      result: "Error processing request" 
-    }, { status: 500 });
+    return NextResponse.json(
+      { result: "Failed to connect to AI service" },
+      { status: 500 }
+    );
   }
 }
